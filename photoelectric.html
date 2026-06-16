@@ -1,0 +1,435 @@
+<!DOCTYPE html>
+<html lang="zh-TW">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
+<title>光電效應模擬器</title>
+<style>
+@import url('https://fonts.googleapis.com/css2?family=Noto+Sans+TC:wght@400;500;700&family=JetBrains+Mono:wght@400;600&display=swap');
+
+:root {
+  --bg: #0d1117; --panel: #161b22; --border: #30363d;
+  --text: #e6edf3; --muted: #8b949e; --accent: #58a6ff;
+  --gold: #e3b341; --green: #3fb950; --red: #f85149;
+}
+* { box-sizing: border-box; margin: 0; padding: 0; }
+body {
+  background: var(--bg); color: var(--text);
+  font-family: 'Noto Sans TC', sans-serif;
+  padding: 16px; max-width: 680px; margin: 0 auto;
+}
+h1 { font-size: 1.4rem; font-weight: 700; color: var(--accent); text-align: center; margin-bottom: 4px; }
+.subtitle { font-size: 0.75rem; color: var(--muted); text-align: center; margin-bottom: 16px; }
+#cvs { display: block; width: 100%; border-radius: 10px; border: 1px solid var(--border); background: #090d12; margin-bottom: 14px; }
+.panel { background: var(--panel); border: 1px solid var(--border); border-radius: 12px; padding: 14px; margin-bottom: 12px; }
+.panel-title { font-size: 0.68rem; font-weight: 700; letter-spacing: 0.12em; color: var(--muted); text-transform: uppercase; margin-bottom: 12px; padding-bottom: 8px; border-bottom: 1px solid var(--border); }
+.control-group { margin-bottom: 14px; }
+.control-label { display: flex; justify-content: space-between; align-items: baseline; margin-bottom: 6px; }
+.control-name { font-size: 0.85rem; font-weight: 500; }
+.control-value { font-family: 'JetBrains Mono', monospace; font-size: 0.8rem; color: var(--gold); }
+input[type=range] { width: 100%; -webkit-appearance: none; height: 6px; border-radius: 3px; background: var(--border); outline: none; cursor: pointer; }
+input[type=range]::-webkit-slider-thumb { -webkit-appearance: none; width: 22px; height: 22px; border-radius: 50%; background: var(--accent); border: 3px solid var(--bg); cursor: pointer; }
+.range-labels { display: flex; justify-content: space-between; font-size: 0.65rem; color: var(--muted); margin-top: 3px; }
+.metal-grid { display: grid; grid-template-columns: repeat(5, 1fr); gap: 6px; }
+.metal-btn { background: var(--bg); border: 1.5px solid var(--border); border-radius: 8px; color: var(--muted); font-family: 'JetBrains Mono', monospace; font-size: 0.8rem; font-weight: 600; padding: 8px 2px; cursor: pointer; text-align: center; line-height: 1.3; transition: all 0.15s; -webkit-tap-highlight-color: transparent; }
+.metal-btn.active { background: #1a2332; border-color: var(--accent); color: var(--accent); }
+.metal-phi { display: block; font-size: 0.6rem; color: var(--muted); margin-top: 2px; }
+.metal-btn.active .metal-phi { color: #58a6ff88; }
+.hint { font-size: 0.75rem; color: var(--muted); margin-top: 10px; line-height: 1.6; padding: 8px 10px; background: #ffffff08; border-radius: 6px; border-left: 2px solid var(--border); }
+.hint.warning { border-color: var(--red); color: #f8514999; }
+.hint.ok { border-color: var(--green); color: var(--green); }
+.data-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-bottom: 10px; }
+.data-cell { background: #0d1117; border-radius: 8px; padding: 8px 10px; }
+.data-cell-label { font-size: 0.65rem; color: var(--muted); margin-bottom: 2px; }
+.data-cell-val { font-family: 'JetBrains Mono', monospace; font-size: 0.85rem; color: var(--text); }
+.data-cell-val.gold { color: var(--gold); }
+.data-cell-val.green { color: var(--green); }
+.data-cell-val.red { color: var(--red); }
+.current-display { display: flex; align-items: baseline; gap: 4px; margin-bottom: 8px; }
+.current-num { font-family: 'JetBrains Mono', monospace; font-size: 2.2rem; font-weight: 600; color: var(--green); transition: color 0.3s; line-height: 1; }
+.current-num.zero { color: var(--red); }
+.current-unit { font-size: 0.9rem; color: var(--muted); }
+.meter-bar-wrap { background: var(--border); border-radius: 4px; height: 8px; overflow: hidden; margin-bottom: 10px; }
+.meter-bar { height: 100%; border-radius: 4px; background: var(--green); transition: width 0.15s, background 0.3s; width: 0%; }
+.formula-box { background: #0d1117; border: 1px solid var(--border); border-radius: 8px; padding: 10px; text-align: center; margin-bottom: 10px; }
+.formula-main { font-family: 'JetBrains Mono', monospace; font-size: 1rem; color: var(--gold); margin-bottom: 4px; }
+.formula-sub { font-size: 0.65rem; color: var(--muted); line-height: 1.6; }
+.status-badge { display: block; padding: 8px 12px; border-radius: 20px; font-size: 0.78rem; font-weight: 700; text-align: center; margin-top: 8px; }
+.status-badge.on  { background: #1a3a1a; color: var(--green); border: 1px solid #3fb95044; }
+.status-badge.off { background: #3a1a1a; color: var(--red);   border: 1px solid #f8514944; }
+.status-badge.blocked { background: #2a2a1a; color: var(--gold); border: 1px solid #e3b34144; }
+</style>
+</head>
+<body>
+
+<h1>⚡ 光電效應模擬器</h1>
+<p class="subtitle">調整參數，觀察電子如何從金屬表面逃脫</p>
+<canvas id="cvs"></canvas>
+
+<div class="panel">
+  <div class="panel-title">實驗控制</div>
+  <div class="control-group">
+    <div class="control-label">
+      <span class="control-name">光的頻率</span>
+      <span class="control-value" id="val-freq">8.0 × 10¹⁴ Hz</span>
+    </div>
+    <input type="range" id="sl-freq" min="4" max="16" step="0.1" value="8">
+    <div class="range-labels"><span>紅外線</span><span>可見光</span><span>紫外線</span></div>
+  </div>
+  <div class="control-group">
+    <div class="control-label">
+      <span class="control-name">光的強度</span>
+      <span class="control-value" id="val-intens">50%</span>
+    </div>
+    <input type="range" id="sl-intens" min="0" max="100" step="1" value="50">
+    <div class="range-labels"><span>暗</span><span>亮</span></div>
+  </div>
+  <div class="control-group">
+    <div class="control-label">
+      <span class="control-name">反向電壓（截止電壓）</span>
+      <span class="control-value" id="val-volt">0.0 V</span>
+    </div>
+    <input type="range" id="sl-volt" min="0" max="5" step="0.1" value="0">
+    <div class="range-labels"><span>0 V（不阻礙）</span><span>5 V（強阻礙）</span></div>
+  </div>
+  <div class="control-group">
+    <div class="control-label">
+      <span class="control-name">金屬材質</span>
+      <span style="font-size:0.68rem;color:var(--muted)">功函數 φ</span>
+    </div>
+    <div class="metal-grid" id="metal-grid">
+      <button class="metal-btn active" data-phi="2.28" data-name="鈉">Na<span class="metal-phi">2.28 eV</span></button>
+      <button class="metal-btn" data-phi="4.08" data-name="鋁">Al<span class="metal-phi">4.08 eV</span></button>
+      <button class="metal-btn" data-phi="4.70" data-name="銅">Cu<span class="metal-phi">4.70 eV</span></button>
+      <button class="metal-btn" data-phi="5.10" data-name="金">Au<span class="metal-phi">5.10 eV</span></button>
+      <button class="metal-btn" data-phi="5.65" data-name="鉑">Pt<span class="metal-phi">5.65 eV</span></button>
+    </div>
+  </div>
+  <div class="hint ok" id="hint-box">載入中…</div>
+</div>
+
+<div class="panel">
+  <div class="panel-title">數據儀表</div>
+  <div class="formula-box">
+    <div class="formula-main">Eₖ = hf − φ</div>
+    <div class="formula-sub">h = 6.626 × 10⁻³⁴ J·s　　1 eV = 1.602 × 10⁻¹⁹ J</div>
+  </div>
+  <div style="margin-bottom:4px;font-size:0.72rem;color:var(--muted)">電流強度</div>
+  <div class="current-display">
+    <span class="current-num" id="meter-current">0.00</span>
+    <span class="current-unit">μA</span>
+  </div>
+  <div class="meter-bar-wrap"><div class="meter-bar" id="meter-bar"></div></div>
+  <div class="data-grid">
+    <div class="data-cell"><div class="data-cell-label">光子能量 hf</div><div class="data-cell-val gold" id="info-hf">—</div></div>
+    <div class="data-cell"><div class="data-cell-label">功函數 φ</div><div class="data-cell-val" id="info-phi">—</div></div>
+    <div class="data-cell"><div class="data-cell-label">最大動能 Eₖ</div><div class="data-cell-val" id="info-ek">—</div></div>
+    <div class="data-cell"><div class="data-cell-label">截止頻率 f₀</div><div class="data-cell-val" id="info-f0">—</div></div>
+    <div class="data-cell"><div class="data-cell-label">理論截止電壓 V₀</div><div class="data-cell-val" id="info-v0">—</div></div>
+    <div class="data-cell"><div class="data-cell-label">當前外加電壓</div><div class="data-cell-val" id="info-vcur">—</div></div>
+  </div>
+  <div class="status-badge off" id="status-badge">無電流</div>
+</div>
+
+<script>
+window.addEventListener('load', function () {
+
+const cvs = document.getElementById('cvs');
+const ctx = cvs.getContext('2d');
+const H_CONST = 6.626e-34;
+const EV_J = 1.602e-19;
+
+// ── 狀態（單一來源）──
+const state = { freq: 8, intens: 50, volt: 0, phi: 2.28, metalName: '鈉' };
+
+// ── 粒子池（純視覺）──
+let photons = [];   // 裝飾用光子，不驅動電子
+let electrons = []; // 完全由物理狀態驅動
+let tick = 0;
+
+// ── canvas 尺寸 ──
+function setSize() {
+  cvs.width  = cvs.clientWidth;
+  cvs.height = Math.round(cvs.clientWidth * 0.52);
+}
+setSize();
+window.addEventListener('resize', setSize);
+
+// ── 物理計算（每幀都從 state 重算）──
+function physics() {
+  const f     = state.freq * 1e14;
+  const phi_J = state.phi * EV_J;
+  const hf    = H_CONST * f;
+  const Ek    = hf - phi_J;
+  const EkEv  = Ek / EV_J;
+  const f0    = (phi_J / H_CONST) / 1e14;
+  const V0    = Math.max(0, EkEv);
+  const hasEffect = Ek > 0;
+  const blocked   = hasEffect && state.volt >= V0;
+  // 電流：有效應 且 未被截止 → 正比強度；否則 0
+  const current = (hasEffect && !blocked)
+    ? (state.intens / 100) * Math.max(0, (EkEv - state.volt) / EkEv)
+    : 0;
+  return { hf, Ek, EkEv, f0, V0, hasEffect, blocked, current };
+}
+
+// ── 顏色 ──
+function freqColor(f) {
+  if (f < 3.8)  return '#ff6b00';
+  if (f <= 4.4) return '#ff3300';
+  if (f <= 5.0) return '#ff8800';
+  if (f <= 5.4) return '#ffdd00';
+  if (f <= 5.8) return '#88ee00';
+  if (f <= 6.1) return '#00cc44';
+  if (f <= 6.5) return '#00aaff';
+  if (f <= 7.5) return '#6644ff';
+  return '#cc00ff';
+}
+
+// ── 產生裝飾光子（純視覺，不決定物理）──
+function spawnPhoton(metalX, H) {
+  photons.push({
+    x: cvs.width * 0.06,
+    y: H * 0.25 + Math.random() * H * 0.5,
+    targetX: metalX,
+    speed: 3.5 + Math.random() * 2,
+    color: freqColor(state.freq),
+    dead: false
+  });
+}
+
+// ── 產生電子（只在物理條件正確時呼叫）──
+function spawnElectron(py, p) {
+  const W = cvs.width;
+  // 速度大小反映動能
+  const spd = 1.5 + Math.max(0, p.EkEv) * 0.45;
+  const ang = -Math.PI * 0.5 + (Math.random() - 0.5) * Math.PI * 0.75;
+  electrons.push({
+    x: W * 0.47, y: py,
+    vx: Math.cos(ang) * spd,
+    vy: Math.sin(ang) * spd,
+    // 被截止電壓阻擋時速度減半、回頭
+    blocked: p.blocked,
+    turnt: false,
+    alpha: 1, trail: [], dead: false
+  });
+}
+
+// ── 主迴圈 ──
+function draw() {
+  const W = cvs.width, H = cvs.height;
+  if (!W || !H) { requestAnimationFrame(draw); return; }
+
+  // 每幀重算物理（確保永遠是當下狀態）
+  const p = physics();
+  tick++;
+
+  ctx.clearRect(0, 0, W, H);
+  ctx.fillStyle = '#090d12';
+  ctx.fillRect(0, 0, W, H);
+
+  const metalX = W * 0.47;
+  const mW     = Math.max(14, W * 0.04);
+  const mTop   = H * 0.10, mBot = H * 0.90;
+  const colX   = W * 0.83;
+  const srcX   = W * 0.08, srcY = H * 0.5;
+  const col    = freqColor(state.freq);
+  const ia     = state.intens / 100;
+
+  // ── 光源光暈 ──
+  if (ia > 0) {
+    const g = ctx.createRadialGradient(srcX, srcY, 0, srcX, srcY, W * 0.13);
+    g.addColorStop(0, col + Math.floor(ia * 110).toString(16).padStart(2,'0'));
+    g.addColorStop(1, 'transparent');
+    ctx.fillStyle = g; ctx.fillRect(srcX-W*0.13, srcY-W*0.13, W*0.26, W*0.26);
+  }
+  ctx.beginPath(); ctx.arc(srcX, srcY, W * 0.04, 0, Math.PI*2);
+  ctx.fillStyle = '#1a2030'; ctx.fill();
+  ctx.strokeStyle = col; ctx.lineWidth = 2; ctx.globalAlpha = 0.85; ctx.stroke();
+  ctx.globalAlpha = 1;
+
+  // ── 光束（裝飾）──
+  if (ia > 0) {
+    const bw = 4 + ia * 10;
+    const bg = ctx.createLinearGradient(srcX + W*0.05, 0, metalX - 5, 0);
+    bg.addColorStop(0, col + '00');
+    bg.addColorStop(0.5, col + Math.floor(ia*60).toString(16).padStart(2,'0'));
+    bg.addColorStop(1,   col + Math.floor(ia*90).toString(16).padStart(2,'0'));
+    ctx.fillStyle = bg;
+    ctx.fillRect(srcX + W*0.05, srcY - bw/2, metalX - srcX - W*0.06, bw);
+  }
+
+  // ── 光源標籤 ──
+  const fs = Math.max(9, W * 0.025);
+  ctx.fillStyle = '#8b949e'; ctx.font = `${fs}px Noto Sans TC`; ctx.textAlign = 'center';
+  ctx.fillText('光源', srcX, srcY + W * 0.055);
+
+  // ── 產生裝飾光子（不管有沒有光電效應都產生，純視覺）──
+  if (ia > 0 && tick % Math.max(2, Math.floor(14 - ia * 12)) === 0) {
+    spawnPhoton(metalX, H);
+  }
+
+  // ── 更新 & 繪製裝飾光子 ──
+  photons = photons.filter(ph => !ph.dead);
+  for (const ph of photons) {
+    ph.x += ph.speed;
+    if (ph.x >= ph.targetX) {
+      ph.dead = true;
+      // 雙重確認：當下物理有效應 + 強度 > 0
+      // p 是本幀 physics() 的結果，100% 反映滑桿當前位置
+      if (p.hasEffect && ia > 0) spawnElectron(ph.y, p);
+      continue;
+    }
+    // 尾跡
+    ctx.beginPath(); ctx.moveTo(ph.x - 10, ph.y); ctx.lineTo(ph.x, ph.y);
+    ctx.strokeStyle = ph.color; ctx.lineWidth = 1.5; ctx.globalAlpha = ia * 0.35; ctx.stroke();
+    // 粒子
+    ctx.beginPath(); ctx.arc(ph.x, ph.y, 3, 0, Math.PI*2);
+    ctx.fillStyle = ph.color; ctx.globalAlpha = ia; ctx.fill();
+    ctx.globalAlpha = 1;
+  }
+  if (photons.length > 60) photons = photons.slice(-60);
+
+  // ── 金屬板 ──
+  const mg = ctx.createLinearGradient(metalX - mW, 0, metalX + 4, 0);
+  mg.addColorStop(0, '#1a2535'); mg.addColorStop(0.5, '#2a4060'); mg.addColorStop(1, '#1a2535');
+  ctx.fillStyle = mg; ctx.fillRect(metalX - mW, mTop, mW, mBot - mTop);
+  ctx.strokeStyle = '#4080aa'; ctx.lineWidth = 1.5; ctx.strokeRect(metalX - mW, mTop, mW, mBot - mTop);
+  ctx.fillStyle = '#8b949e'; ctx.font = `${fs}px Noto Sans TC`; ctx.textAlign = 'center';
+  ctx.fillText(state.metalName, metalX - mW/2, mTop - fs * 1.3);
+  ctx.font = `${fs*0.85}px JetBrains Mono`; ctx.fillStyle = '#4a7a9b';
+  ctx.fillText('φ=' + state.phi + 'eV', metalX - mW/2, mTop - 4);
+
+  // ── 收集極 ──
+  const cg = ctx.createLinearGradient(colX, 0, colX + mW, 0);
+  cg.addColorStop(0, '#1a3020'); cg.addColorStop(0.5, '#264035'); cg.addColorStop(1, '#1a3020');
+  ctx.fillStyle = cg; ctx.fillRect(colX, mTop, mW, mBot - mTop);
+  ctx.strokeStyle = '#3fb95055'; ctx.lineWidth = 1.5; ctx.strokeRect(colX, mTop, mW, mBot - mTop);
+  ctx.fillStyle = '#8b949e'; ctx.font = `${fs}px Noto Sans TC`; ctx.textAlign = 'center';
+  ctx.fillText('收集極', colX + mW/2, mTop - 4);
+
+  // ── 底部電路 ──
+  ctx.strokeStyle = '#30363d'; ctx.lineWidth = 1.5; ctx.setLineDash([4,4]);
+  ctx.beginPath();
+  ctx.moveTo(metalX - mW/2, mBot+2); ctx.lineTo(metalX - mW/2, H*0.94);
+  ctx.lineTo(colX + mW/2,   H*0.94); ctx.lineTo(colX + mW/2,   mBot+2);
+  ctx.stroke(); ctx.setLineDash([]);
+
+  // ── 電流計 ──
+  const ammX = (metalX - mW/2 + colX + mW/2) / 2, ammY = H * 0.94;
+  const ammR = Math.max(12, W * 0.03);
+  ctx.beginPath(); ctx.arc(ammX, ammY, ammR, 0, Math.PI*2);
+  ctx.fillStyle = '#161b22'; ctx.fill();
+  ctx.strokeStyle = p.current > 0 ? '#3fb950' : '#30363d'; ctx.lineWidth = 2; ctx.stroke();
+  ctx.fillStyle   = p.current > 0 ? '#3fb950' : '#4a5568';
+  ctx.font = `bold ${ammR}px JetBrains Mono`; ctx.textAlign = 'center';
+  ctx.fillText('A', ammX, ammY + ammR * 0.38);
+
+  // ── 電子粒子 ──
+  electrons = electrons.filter(e => !e.dead);
+  for (const e of electrons) {
+    e.trail.push({ x: e.x, y: e.y });
+    if (e.trail.length > 10) e.trail.shift();
+    for (let i = 1; i < e.trail.length; i++) {
+      ctx.beginPath();
+      ctx.moveTo(e.trail[i-1].x, e.trail[i-1].y);
+      ctx.lineTo(e.trail[i].x,   e.trail[i].y);
+      ctx.strokeStyle = `rgba(125,211,252,${(i/e.trail.length)*0.35*e.alpha})`;
+      ctx.lineWidth = 1.5; ctx.stroke();
+    }
+    // 被截止電壓推回
+    if (e.blocked && !e.turnt && e.x > metalX - mW/2 + W*0.04) {
+      e.vx = -Math.abs(e.vx) * 0.7; e.turnt = true;
+    }
+    const eg = ctx.createRadialGradient(e.x, e.y, 0, e.x, e.y, 5);
+    eg.addColorStop(0, `rgba(255,255,255,${e.alpha})`);
+    eg.addColorStop(0.4, `rgba(125,211,252,${e.alpha})`);
+    eg.addColorStop(1, 'rgba(56,139,253,0)');
+    ctx.beginPath(); ctx.arc(e.x, e.y, 4, 0, Math.PI*2);
+    ctx.fillStyle = eg; ctx.fill();
+    e.x += e.vx; e.y += e.vy; e.vy += 0.025; e.alpha -= 0.014;
+    if (e.alpha <= 0 || e.x > W+20 || e.x < -20 || e.y > H+20 || e.y < -20) e.dead = true;
+  }
+  if (electrons.length > 80) electrons = electrons.slice(-80);
+
+  updateUI(p);
+  requestAnimationFrame(draw);
+}
+
+// ── UI 更新 ──
+function updateUI(p) {
+  document.getElementById('info-hf').textContent  = (p.hf / EV_J).toFixed(2) + ' eV';
+  document.getElementById('info-phi').textContent = state.phi + ' eV';
+
+  const ekEl = document.getElementById('info-ek');
+  if (p.Ek > 0) { ekEl.textContent = p.EkEv.toFixed(2) + ' eV'; ekEl.className = 'data-cell-val green'; }
+  else           { ekEl.textContent = '0（頻率不足）';             ekEl.className = 'data-cell-val red'; }
+
+  document.getElementById('info-f0').textContent  = p.f0.toFixed(2) + ' ×10¹⁴ Hz';
+  document.getElementById('info-v0').textContent  = p.V0.toFixed(2) + ' V';
+  const vcEl = document.getElementById('info-vcur');
+  vcEl.textContent = state.volt.toFixed(1) + ' V';
+  vcEl.className   = 'data-cell-val' + (p.blocked ? ' red' : '');
+
+  const cur = (p.current * 100).toFixed(2);
+  const mEl = document.getElementById('meter-current');
+  mEl.textContent = cur; mEl.className = 'current-num' + (p.current <= 0 ? ' zero' : '');
+  const bar = document.getElementById('meter-bar');
+  bar.style.width      = Math.min(100, p.current * 100) + '%';
+  bar.style.background = p.current > 0 ? 'var(--green)' : 'var(--red)';
+
+  const badge = document.getElementById('status-badge');
+  if (!p.hasEffect) {
+    badge.textContent = '⛔ 頻率不足，無光電效應'; badge.className = 'status-badge off';
+  } else if (p.blocked) {
+    badge.textContent = '🚧 反向電壓阻擋，電子被推回'; badge.className = 'status-badge blocked';
+  } else {
+    badge.textContent = '✅ 光電效應發生，有電流！'; badge.className = 'status-badge on';
+  }
+
+  const hint = document.getElementById('hint-box');
+  if (!p.hasEffect) {
+    hint.textContent = `截止頻率 f₀ = ${p.f0.toFixed(2)} ×10¹⁴ Hz，目前頻率不夠，光子能量無法克服功函數 φ = ${state.phi} eV。不管光多亮都沒用。`;
+    hint.className = 'hint warning';
+  } else if (p.blocked) {
+    hint.textContent = `截止電壓 V₀ = ${p.V0.toFixed(2)} V，目前外加 ${state.volt.toFixed(1)} V 已超過，電子全被推回，電流歸零。`;
+    hint.className = 'hint warning';
+  } else {
+    hint.textContent = `電子最大動能 Eₖ = ${p.EkEv.toFixed(2)} eV。提高光強度只增加電子數（電流），不改變每顆電子的動能！`;
+    hint.className = 'hint ok';
+  }
+}
+
+// ── 滑桿事件 ──
+document.getElementById('sl-freq').addEventListener('input', e => {
+  state.freq = parseFloat(e.target.value);
+  const c = freqColor(state.freq);
+  document.getElementById('val-freq').textContent = state.freq.toFixed(1) + ' × 10¹⁴ Hz';
+  document.getElementById('val-freq').style.color = c;
+  electrons = [];   // 只清電子，光子繼續飛
+});
+document.getElementById('sl-intens').addEventListener('input', e => {
+  state.intens = parseFloat(e.target.value);
+  document.getElementById('val-intens').textContent = state.intens + '%';
+});
+document.getElementById('sl-volt').addEventListener('input', e => {
+  state.volt = parseFloat(e.target.value);
+  document.getElementById('val-volt').textContent = state.volt.toFixed(1) + ' V';
+});
+document.getElementById('metal-grid').addEventListener('click', e => {
+  const btn = e.target.closest('.metal-btn');
+  if (!btn) return;
+  document.querySelectorAll('.metal-btn').forEach(b => b.classList.remove('active'));
+  btn.classList.add('active');
+  state.phi = parseFloat(btn.dataset.phi);
+  state.metalName = btn.dataset.name;
+  electrons = [];   // 換金屬只清電子
+});
+
+document.getElementById('val-freq').style.color = freqColor(state.freq);
+requestAnimationFrame(draw);
+
+}); // end load
+</script>
+</body>
+</html>
